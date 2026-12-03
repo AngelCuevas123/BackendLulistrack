@@ -69,6 +69,10 @@ class OrderResponse(BaseModel):
     address_references: Optional[str] = None
     estimated_time: str
     status: str
+    subtotal_amount: Optional[float] = None
+    commission_rate: Optional[float] = None
+    commission_amount: Optional[float] = None
+    amount_to_collect: Optional[float] = None
     is_priority: bool = False
     created_at: Optional[datetime] = None
     latitude: Optional[float] = None
