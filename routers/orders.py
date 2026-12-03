@@ -11,6 +11,7 @@ from sqlalchemy.exc import IntegrityError
 from sqlalchemy import func, or_, text
 from typing import List
 from uuid import uuid4
+from decimal import Decimal, ROUND_HALF_UP
 
 from storage import subir_evidencia, obtener_url_temporal
 from database import get_db
@@ -34,6 +35,13 @@ from services.notification_service import enviar_notificacion_repartidor
 
 
 router = APIRouter(prefix="/orders", tags=["Orders"])
+
+# Comisión inicial propuesta: 10% del subtotal de productos.
+COMMISSION_RATE = Decimal("0.10")
+
+
+def money(value: Decimal) -> float:
+    return float(value.quantize(Decimal("0.01"), rounding=ROUND_HALF_UP))
 
 
 # Buscar pedido por ID o numero de seguimiento
@@ -236,6 +244,7 @@ def create_order(
                 cantidades.get(item.product_id, 0) + item.quantity
             )
 
+        subtotal = Decimal("0.00")
         for product_id, quantity in sorted(cantidades.items()):
             product = db.query(InventoryProductDB).filter(
                 InventoryProductDB.id == product_id
@@ -257,6 +266,7 @@ def create_order(
                 )
 
             product.stock_quantity -= quantity
+            subtotal += Decimal(str(product.unit_price)) * quantity
 
             db.add(OrderItemDB(
                 id=f"itm-{uuid4().hex[:10]}",
@@ -267,6 +277,15 @@ def create_order(
                 quantity=quantity,
                 unit_price=product.unit_price
             ))
+
+        commission = (subtotal * COMMISSION_RATE).quantize(
+            Decimal("0.01"), rounding=ROUND_HALF_UP
+        )
+        new_order.subtotal_amount = money(subtotal)
+        new_order.commission_rate = float(COMMISSION_RATE)
+        new_order.commission_amount = money(commission)
+        # El repartidor cobra al cliente solo el subtotal; la comisión se descuenta al comercio.
+        new_order.amount_to_collect = money(subtotal)
 
         db.commit()
         db.refresh(new_order)
