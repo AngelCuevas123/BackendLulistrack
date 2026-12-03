@@ -10,7 +10,8 @@ from sqlalchemy import (
     DateTime,
     Text,
     Boolean,
-    func
+    func,
+    Numeric
 )
 from sqlalchemy.orm import relationship
 from database import Base
@@ -52,10 +53,10 @@ class OrderDB(Base):
     estimated_time = Column(String, nullable=False)
     status = Column(String, default="en_transito")
     # Valores monetarios congelados al crear el pedido (MXN).
-    subtotal_amount = Column(Float, nullable=True)
-    commission_rate = Column(Float, nullable=True)
-    commission_amount = Column(Float, nullable=True)
-    amount_to_collect = Column(Float, nullable=True)
+    subtotal_amount = Column(Numeric(12, 2), nullable=True)
+    commission_rate = Column(Numeric(5, 4), nullable=True)
+    commission_amount = Column(Numeric(12, 2), nullable=True)
+    amount_to_collect = Column(Numeric(12, 2), nullable=True)
     is_priority = Column(Boolean, nullable=False, default=False, server_default="false")
     # Fecha de creación; nullable para no inventar fechas de pedidos históricos.
     created_at = Column(DateTime(timezone=True), server_default=func.now(), nullable=True, index=True)
