@@ -1,6 +1,6 @@
 # Mercado Pago Checkout Pro — Lulistrack 3.0
 
-Esta integración usa Checkout Pro mediante Preferences API. El comprador paga en Mercado Pago; el backend valida la notificación firmada y consulta el pago directamente con Mercado Pago antes de marcarlo como aprobado.
+Esta primera integración usa Checkout Pro mediante Preferences API (flujo clásico, que Mercado Pago mantiene soportado). La documentación actual también ofrece Checkout Pro vía Orders API como flujo recomendado para nuevas integraciones; conviene migrar a ese flujo antes de una salida comercial amplia. El comprador paga en Mercado Pago; el backend valida la notificación firmada y consulta el pago directamente con Mercado Pago antes de marcarlo como aprobado.
 
 ## Modelo de cobro actual
 
