@@ -21,21 +21,28 @@ MONTH_ABBR = ("ene", "feb", "mar", "abr", "may", "jun", "jul", "ago", "sep", "oc
 def _period_bounds(period: str, today: date):
     if period == "week":
         start = today - timedelta(days=today.weekday())
-        end = start + timedelta(days=7)
+        end = min(start + timedelta(days=7), today + timedelta(days=1))
         previous_start = start - timedelta(days=7)
-        previous_end = start
+        previous_end = previous_start + (end - start)
         labels = [start + timedelta(days=i) for i in range(7)]
     else:
         start = today.replace(day=1)
-        if start.month == 12:
-            end = date(start.year + 1, 1, 1)
-        else:
-            end = date(start.year, start.month + 1, 1)
-        previous_end = start
+        next_month = (
+            date(start.year + 1, 1, 1)
+            if start.month == 12
+            else date(start.year, start.month + 1, 1)
+        )
+        end = min(next_month, today + timedelta(days=1))
         previous_start = (
             date(start.year - 1, 12, 1)
             if start.month == 1
             else date(start.year, start.month - 1, 1)
+        )
+        previous_month_end = start
+        elapsed_days = (end - start).days
+        previous_end = min(
+            previous_start + timedelta(days=elapsed_days),
+            previous_month_end
         )
         labels = [
             date(start.year, start.month, day)
@@ -85,6 +92,7 @@ def get_finance_summary(
     current_orders = db.query(OrderDB).filter(
         OrderDB.status == "entregado",
         OrderDB.proof_timestamp.isnot(None),
+        OrderDB.subtotal_amount.isnot(None),
         OrderDB.proof_timestamp >= start_dt,
         OrderDB.proof_timestamp < end_dt
     ).all()
@@ -92,6 +100,7 @@ def get_finance_summary(
     previous_orders = db.query(OrderDB).filter(
         OrderDB.status == "entregado",
         OrderDB.proof_timestamp.isnot(None),
+        OrderDB.subtotal_amount.isnot(None),
         OrderDB.proof_timestamp >= previous_start_dt,
         OrderDB.proof_timestamp < previous_end_dt
     ).all()
@@ -166,5 +175,5 @@ def get_finance_summary(
         },
         "daily_sales": daily_sales,
         "top_products": product_rows,
-        "note": "Las ventas se reconocen al entregar el pedido. La comisión es estimada con la tasa guardada en cada pedido; no representa todavía liquidaciones reales de Mercado Pago."
+        "note": "Las ventas se reconocen al entregar el pedido. Se excluyen pedidos históricos sin importes registrados. La comisión es estimada con la tasa guardada en cada pedido; no representa todavía liquidaciones reales de Mercado Pago."
     }
