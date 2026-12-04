@@ -8,7 +8,7 @@ from database import engine, Base
 import models
 
 from firebase_config import inicializar_firebase
-from routers import orders, drivers, inventory, routes, addresses, finance
+from routers import orders, drivers, inventory, routes, addresses, finance, payments
 
 
 Base.metadata.create_all(bind=engine)
@@ -48,6 +48,7 @@ app.include_router(inventory.router)
 app.include_router(routes.router)
 app.include_router(addresses.router)
 app.include_router(finance.router)
+app.include_router(payments.router)
 
 
 @app.get("/")
