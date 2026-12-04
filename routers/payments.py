@@ -65,6 +65,17 @@ async def create_checkout(
         raise HTTPException(status_code=409, detail="No se puede cobrar un pedido ya entregado")
     if order.payment_status == "approved":
         raise HTTPException(status_code=409, detail="Este pedido ya tiene un pago aprobado")
+    if order.payment_status == "pending" and order.mp_preference_id and order.payment_checkout_url:
+        return {
+            "order_id": order.id,
+            "tracking_number": order.tracking_number,
+            "payment_method": order.payment_method,
+            "payment_status": order.payment_status,
+            "amount": float(_money(order.subtotal_amount)),
+            "currency": "MXN",
+            "preference_id": order.mp_preference_id,
+            "checkout_url": order.payment_checkout_url
+        }
     if not order.subtotal_amount or _money(order.subtotal_amount) <= 0:
         raise HTTPException(status_code=409, detail="El pedido no tiene un importe válido para cobrar")
 
