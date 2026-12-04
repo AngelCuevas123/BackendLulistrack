@@ -1,0 +1,168 @@
+from calendar import monthrange
+from datetime import date, datetime, timedelta
+from decimal import Decimal
+from zoneinfo import ZoneInfo
+
+from fastapi import APIRouter, Depends, Query
+from sqlalchemy import func
+from sqlalchemy.orm import Session
+
+from auth import verificar_administrador
+from database import get_db
+from models import OrderDB, OrderItemDB
+
+
+router = APIRouter(prefix="/finance", tags=["Finance"])
+MEXICO_TZ = ZoneInfo("America/Mexico_City")
+
+
+def _period_bounds(period: str, today: date):
+    if period == "week":
+        start = today - timedelta(days=today.weekday())
+        end = start + timedelta(days=7)
+        previous_start = start - timedelta(days=7)
+        previous_end = start
+        labels = [start + timedelta(days=i) for i in range(7)]
+    else:
+        start = today.replace(day=1)
+        if start.month == 12:
+            end = date(start.year + 1, 1, 1)
+        else:
+            end = date(start.year, start.month + 1, 1)
+        previous_end = start
+        previous_start = (
+            date(start.year - 1, 12, 1)
+            if start.month == 1
+            else date(start.year, start.month - 1, 1)
+        )
+        labels = [
+            date(start.year, start.month, day)
+            for day in range(1, monthrange(start.year, start.month)[1] + 1)
+        ]
+    return start, end, previous_start, previous_end, labels
+
+
+def _summarize_orders(orders):
+    gross = sum(
+        (Decimal(str(order.subtotal_amount or 0)) for order in orders),
+        Decimal("0.00")
+    )
+    commission = sum(
+        (Decimal(str(order.commission_amount or 0)) for order in orders),
+        Decimal("0.00")
+    )
+    return {
+        "sales": round(float(gross), 2),
+        "commission_estimated": round(float(commission), 2),
+        "merchant_net_estimated": round(float(gross - commission), 2),
+        "orders": len(orders),
+        "average_order": round(float(gross / len(orders)), 2) if orders else 0
+    }
+
+
+@router.get("/summary")
+def get_finance_summary(
+    period: str = Query("month", pattern="^(week|month)$"),
+    db: Session = Depends(get_db),
+    usuario: dict = Depends(verificar_administrador)
+):
+    """
+    Indicadores financieros basados exclusivamente en pedidos entregados.
+    La fecha de reconocimiento es proof_timestamp; los pedidos históricos
+    sin evidencia/fecha de entrega se excluyen para no inventar ventas.
+    """
+    today = datetime.now(MEXICO_TZ).date()
+    start, end, previous_start, previous_end, labels = _period_bounds(period, today)
+
+    # proof_timestamp se almacena actualmente como DateTime sin zona.
+    start_dt = datetime.combine(start, datetime.min.time())
+    end_dt = datetime.combine(end, datetime.min.time())
+    previous_start_dt = datetime.combine(previous_start, datetime.min.time())
+    previous_end_dt = datetime.combine(previous_end, datetime.min.time())
+
+    current_orders = db.query(OrderDB).filter(
+        OrderDB.status == "entregado",
+        OrderDB.proof_timestamp.isnot(None),
+        OrderDB.proof_timestamp >= start_dt,
+        OrderDB.proof_timestamp < end_dt
+    ).all()
+
+    previous_orders = db.query(OrderDB).filter(
+        OrderDB.status == "entregado",
+        OrderDB.proof_timestamp.isnot(None),
+        OrderDB.proof_timestamp >= previous_start_dt,
+        OrderDB.proof_timestamp < previous_end_dt
+    ).all()
+
+    current = _summarize_orders(current_orders)
+    previous = _summarize_orders(previous_orders)
+
+    current_ids = [order.id for order in current_orders]
+    product_rows = []
+    if current_ids:
+        rows = db.query(
+            OrderItemDB.product_name,
+            func.sum(OrderItemDB.quantity).label("units_sold"),
+            func.sum(OrderItemDB.quantity * OrderItemDB.unit_price).label("sales")
+        ).filter(
+            OrderItemDB.order_id.in_(current_ids)
+        ).group_by(
+            OrderItemDB.product_name
+        ).order_by(
+            func.sum(OrderItemDB.quantity * OrderItemDB.unit_price).desc()
+        ).all()
+
+        product_rows = [
+            {
+                "product_name": row.product_name,
+                "units_sold": int(row.units_sold or 0),
+                "sales": round(float(row.sales or 0), 2)
+            }
+            for row in rows
+        ]
+
+    daily_map = {day.isoformat(): {"sales": 0.0, "orders": 0} for day in labels}
+    for order in current_orders:
+        day_key = order.proof_timestamp.date().isoformat()
+        if day_key not in daily_map:
+            continue
+        daily_map[day_key]["sales"] += float(order.subtotal_amount or 0)
+        daily_map[day_key]["orders"] += 1
+
+    daily_sales = [
+        {
+            "date": day.isoformat(),
+            "label": day.strftime("%d %b"),
+            "sales": round(daily_map[day.isoformat()]["sales"], 2),
+            "orders": daily_map[day.isoformat()]["orders"]
+        }
+        for day in labels
+    ]
+
+    def change_percent(current_value, previous_value):
+        if previous_value == 0:
+            return None if current_value == 0 else None
+        return round(((current_value - previous_value) / previous_value) * 100, 1)
+
+    period_label = (
+        f"Semana del {start.strftime('%d/%m/%Y')}"
+        if period == "week"
+        else start.strftime("%B %Y")
+    )
+
+    return {
+        "period": period,
+        "period_label": period_label,
+        "currency": "MXN",
+        "recognition_basis": "delivered_orders",
+        "current": current,
+        "previous": previous,
+        "changes": {
+            "sales_percent": change_percent(current["sales"], previous["sales"]),
+            "orders_percent": change_percent(current["orders"], previous["orders"]),
+            "average_order_percent": change_percent(current["average_order"], previous["average_order"])
+        },
+        "daily_sales": daily_sales,
+        "top_products": product_rows,
+        "note": "Las ventas se reconocen al entregar el pedido. La comisión es estimada con la tasa guardada en cada pedido; no representa todavía liquidaciones reales de Mercado Pago."
+    }
