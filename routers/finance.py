@@ -4,7 +4,7 @@ from decimal import Decimal
 from zoneinfo import ZoneInfo
 
 from fastapi import APIRouter, Depends, Query
-from sqlalchemy import func
+from sqlalchemy import func, or_
 from sqlalchemy.orm import Session
 
 from auth import verificar_administrador
@@ -108,7 +108,8 @@ def get_finance_summary(
         OrderDB.proof_timestamp.isnot(None),
         OrderDB.subtotal_amount.isnot(None),
         OrderDB.proof_timestamp >= start_dt,
-        OrderDB.proof_timestamp < end_dt
+        OrderDB.proof_timestamp < end_dt,
+        or_(OrderDB.payment_method != "digital", OrderDB.payment_status == "approved")
     ).all()
 
     previous_orders = db.query(OrderDB).filter(
@@ -116,7 +117,8 @@ def get_finance_summary(
         OrderDB.proof_timestamp.isnot(None),
         OrderDB.subtotal_amount.isnot(None),
         OrderDB.proof_timestamp >= previous_start_dt,
-        OrderDB.proof_timestamp < previous_end_dt
+        OrderDB.proof_timestamp < previous_end_dt,
+        or_(OrderDB.payment_method != "digital", OrderDB.payment_status == "approved")
     ).all()
 
     current = _summarize_orders(current_orders)
