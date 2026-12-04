@@ -193,7 +193,12 @@ def get_available_orders(
 
     return db.query(OrderDB).filter(
         OrderDB.driver_id.is_(None),
-        OrderDB.status == "pendiente"
+        OrderDB.status == "pendiente",
+        or_(
+            OrderDB.payment_method.is_(None),
+            OrderDB.payment_method != "digital",
+            OrderDB.payment_status == "approved"
+        )
     ).all()
 
 
@@ -355,6 +360,12 @@ def assign_order(
             detail="El pedido ya fue entregado"
         )
 
+    if order.payment_method == "digital" and order.payment_status != "approved":
+        raise HTTPException(
+            status_code=409,
+            detail="El pedido no puede asignarse hasta que Mercado Pago confirme el pago"
+        )
+
     driver = db.query(DriverDB).filter(
         DriverDB.driver_id == assignment.driver_id
     ).first()
@@ -412,6 +423,12 @@ def claim_order(
         raise HTTPException(
             status_code=404,
             detail="Pedido no encontrado"
+        )
+
+    if order.payment_method == "digital" and order.payment_status != "approved":
+        raise HTTPException(
+            status_code=409,
+            detail="El pedido todavía no tiene un pago digital aprobado"
         )
 
     # Actualizacion atomica para evitar que dos repartidores
