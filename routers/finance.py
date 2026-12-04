@@ -132,7 +132,7 @@ def get_finance_summary(
     daily_sales = [
         {
             "date": day.isoformat(),
-            "label": day.strftime("%d %b"),
+            "label": f"{day.day} {["ene", "feb", "mar", "abr", "may", "jun", "jul", "ago", "sep", "oct", "nov", "dic"][day.month - 1]}",
             "sales": round(daily_map[day.isoformat()]["sales"], 2),
             "orders": daily_map[day.isoformat()]["orders"]
         }
@@ -141,13 +141,13 @@ def get_finance_summary(
 
     def change_percent(current_value, previous_value):
         if previous_value == 0:
-            return None if current_value == 0 else None
+            return None
         return round(((current_value - previous_value) / previous_value) * 100, 1)
 
     period_label = (
         f"Semana del {start.strftime('%d/%m/%Y')}"
         if period == "week"
-        else start.strftime("%B %Y")
+        else f"{["enero", "febrero", "marzo", "abril", "mayo", "junio", "julio", "agosto", "septiembre", "octubre", "noviembre", "diciembre"][start.month - 1]} {start.year}"
     )
 
     return {
