@@ -60,12 +60,26 @@ def _summarize_orders(orders):
         (Decimal(str(order.commission_amount or 0)) for order in orders),
         Decimal("0.00")
     )
+    digital_orders = [order for order in orders if order.payment_method == "digital"]
+    cash_orders = [order for order in orders if order.payment_method != "digital"]
+    digital_sales = sum(
+        (Decimal(str(order.subtotal_amount or 0)) for order in digital_orders),
+        Decimal("0.00")
+    )
+    cash_sales = sum(
+        (Decimal(str(order.subtotal_amount or 0)) for order in cash_orders),
+        Decimal("0.00")
+    )
     return {
         "sales": round(float(gross), 2),
         "commission_estimated": round(float(commission), 2),
         "merchant_net_estimated": round(float(gross - commission), 2),
         "orders": len(orders),
-        "average_order": round(float(gross / len(orders)), 2) if orders else 0
+        "average_order": round(float(gross / len(orders)), 2) if orders else 0,
+        "payment_methods": {
+            "cash": {"sales": round(float(cash_sales), 2), "orders": len(cash_orders)},
+            "digital": {"sales": round(float(digital_sales), 2), "orders": len(digital_orders)}
+        }
     }
 
 
