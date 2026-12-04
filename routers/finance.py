@@ -14,6 +14,8 @@ from models import OrderDB, OrderItemDB
 
 router = APIRouter(prefix="/finance", tags=["Finance"])
 MEXICO_TZ = ZoneInfo("America/Mexico_City")
+MONTH_NAMES = ("enero", "febrero", "marzo", "abril", "mayo", "junio", "julio", "agosto", "septiembre", "octubre", "noviembre", "diciembre")
+MONTH_ABBR = ("ene", "feb", "mar", "abr", "may", "jun", "jul", "ago", "sep", "oct", "nov", "dic")
 
 
 def _period_bounds(period: str, today: date):
@@ -132,7 +134,7 @@ def get_finance_summary(
     daily_sales = [
         {
             "date": day.isoformat(),
-            "label": f"{day.day} {["ene", "feb", "mar", "abr", "may", "jun", "jul", "ago", "sep", "oct", "nov", "dic"][day.month - 1]}",
+            "label": f"{day.day} {MONTH_ABBR[day.month - 1]}",
             "sales": round(daily_map[day.isoformat()]["sales"], 2),
             "orders": daily_map[day.isoformat()]["orders"]
         }
@@ -147,7 +149,7 @@ def get_finance_summary(
     period_label = (
         f"Semana del {start.strftime('%d/%m/%Y')}"
         if period == "week"
-        else f"{["enero", "febrero", "marzo", "abril", "mayo", "junio", "julio", "agosto", "septiembre", "octubre", "noviembre", "diciembre"][start.month - 1]} {start.year}"
+        else f"{MONTH_NAMES[start.month - 1]} {start.year}"
     )
 
     return {
