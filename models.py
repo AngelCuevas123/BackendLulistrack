@@ -57,6 +57,13 @@ class OrderDB(Base):
     commission_rate = Column(Numeric(5, 4), nullable=True)
     commission_amount = Column(Numeric(12, 2), nullable=True)
     amount_to_collect = Column(Numeric(12, 2), nullable=True)
+    # Estado de cobro. El checkout nunca se considera pagado por el redirect del navegador.
+    payment_method = Column(String(20), nullable=False, default="cash", server_default="cash")
+    payment_status = Column(String(20), nullable=False, default="cash_on_delivery", server_default="cash_on_delivery")
+    mp_payment_id = Column(String(80), nullable=True, index=True)
+    mp_preference_id = Column(String(100), nullable=True)
+    payment_checkout_url = Column(Text, nullable=True)
+    paid_at = Column(DateTime(timezone=True), nullable=True)
     is_priority = Column(Boolean, nullable=False, default=False, server_default="false")
     # Fecha de creación; nullable para no inventar fechas de pedidos históricos.
     created_at = Column(DateTime(timezone=True), server_default=func.now(), nullable=True, index=True)
