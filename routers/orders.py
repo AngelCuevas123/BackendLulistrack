@@ -233,6 +233,8 @@ def create_order(
         address_references=order.address_references,
         estimated_time=order.estimated_time,
         is_priority=order.is_priority,
+        payment_method=order.payment_method,
+        payment_status=("pending" if order.payment_method == "digital" else "cash_on_delivery"),
         latitude=order.latitude,
         longitude=order.longitude,
         status="pendiente"
