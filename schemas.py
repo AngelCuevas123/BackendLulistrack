@@ -26,6 +26,7 @@ class OrderCreate(BaseModel):
     address_references: Optional[str] = None
     estimated_time: str
     is_priority: bool = False
+    payment_method: str = Field(default="cash", pattern="^(cash|digital)$")
     latitude: Optional[float] = None
     longitude: Optional[float] = None
     items: List[OrderItemCreate] = Field(default_factory=list)
