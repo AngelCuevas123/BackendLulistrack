@@ -2,7 +2,7 @@
 import os
 import base64
 import binascii
-from datetime import datetime, timedelta
+from datetime import datetime, timedelta, timezone
 from zoneinfo import ZoneInfo
 
 from fastapi import APIRouter, HTTPException, Depends
@@ -553,7 +553,13 @@ def complete_order(
         # Guardar las rutas en PostgreSQL
         order.photo_path = ruta_foto
         order.signature = ruta_firma
-        order.proof_timestamp = proof.timestamp
+        # Guardar siempre UTC-naive porque la columna PostgreSQL es TIMESTAMP WITHOUT TIME ZONE.
+        # Los clientes actualizados envían ISO-8601 con offset; los antiguos sin offset
+        # se interpretan como UTC para mantener la convención usada por los registros existentes.
+        delivered_at = proof.timestamp
+        if delivered_at.tzinfo is None:
+            delivered_at = delivered_at.replace(tzinfo=timezone.utc)
+        order.proof_timestamp = delivered_at.astimezone(timezone.utc).replace(tzinfo=None)
         order.status = "entregado"
 
         # Actualizar entregas del repartidor
