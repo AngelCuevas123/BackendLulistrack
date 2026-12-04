@@ -1,5 +1,5 @@
 from calendar import monthrange
-from datetime import date, datetime, timedelta
+from datetime import date, datetime, timedelta, timezone
 from decimal import Decimal
 from zoneinfo import ZoneInfo
 
@@ -97,11 +97,17 @@ def get_finance_summary(
     today = datetime.now(MEXICO_TZ).date()
     start, end, previous_start, previous_end, labels = _period_bounds(period, today)
 
-    # proof_timestamp se almacena actualmente como DateTime sin zona.
-    start_dt = datetime.combine(start, datetime.min.time())
-    end_dt = datetime.combine(end, datetime.min.time())
-    previous_start_dt = datetime.combine(previous_start, datetime.min.time())
-    previous_end_dt = datetime.combine(previous_end, datetime.min.time())
+    # proof_timestamp se guarda como UTC sin tzinfo en PostgreSQL.
+    # Los periodos se definen en hora de México y sus límites se convierten a UTC.
+    def mexico_midnight_as_utc_naive(day: date) -> datetime:
+        return datetime.combine(
+            day, datetime.min.time(), tzinfo=MEXICO_TZ
+        ).astimezone(timezone.utc).replace(tzinfo=None)
+
+    start_dt = mexico_midnight_as_utc_naive(start)
+    end_dt = mexico_midnight_as_utc_naive(end)
+    previous_start_dt = mexico_midnight_as_utc_naive(previous_start)
+    previous_end_dt = mexico_midnight_as_utc_naive(previous_end)
 
     current_orders = db.query(OrderDB).filter(
         OrderDB.status == "entregado",
@@ -150,7 +156,9 @@ def get_finance_summary(
 
     daily_map = {day.isoformat(): {"sales": 0.0, "orders": 0} for day in labels}
     for order in current_orders:
-        day_key = order.proof_timestamp.date().isoformat()
+        delivered_at_utc = order.proof_timestamp.replace(tzinfo=timezone.utc)
+        local_delivery_day = delivered_at_utc.astimezone(MEXICO_TZ).date()
+        day_key = local_delivery_day.isoformat()
         if day_key not in daily_map:
             continue
         daily_map[day_key]["sales"] += float(order.subtotal_amount or 0)
