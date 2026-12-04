@@ -48,6 +48,12 @@ async def create_checkout(
     db: Session = Depends(get_db),
     usuario: dict = Depends(verificar_administrador)
 ):
+    order = db.query(OrderDB).filter(OrderDB.id == order_id).first()
+    if not order:
+        raise HTTPException(status_code=404, detail="Pedido no encontrado")
+    if order.payment_method != "digital":
+        raise HTTPException(status_code=409, detail="El pedido no está configurado para pago digital")
+
     token = os.getenv("MP_ACCESS_TOKEN", "").strip()
     if not token:
         raise HTTPException(
@@ -55,9 +61,6 @@ async def create_checkout(
             detail="Mercado Pago todavía no está configurado en el servidor"
         )
 
-    order = db.query(OrderDB).filter(OrderDB.id == order_id).first()
-    if not order:
-        raise HTTPException(status_code=404, detail="Pedido no encontrado")
     if order.status == "entregado":
         raise HTTPException(status_code=409, detail="No se puede cobrar un pedido ya entregado")
     if order.payment_status == "approved":
