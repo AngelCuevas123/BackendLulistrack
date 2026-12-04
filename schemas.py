@@ -73,6 +73,12 @@ class OrderResponse(BaseModel):
     commission_rate: Optional[float] = None
     commission_amount: Optional[float] = None
     amount_to_collect: Optional[float] = None
+    payment_method: str = "cash"
+    payment_status: str = "cash_on_delivery"
+    mp_payment_id: Optional[str] = None
+    mp_preference_id: Optional[str] = None
+    payment_checkout_url: Optional[str] = None
+    paid_at: Optional[datetime] = None
     is_priority: bool = False
     created_at: Optional[datetime] = None
     latitude: Optional[float] = None
